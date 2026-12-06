@@ -176,6 +176,37 @@ When semantic merges are resolved and staged, gitnl instructs the user to run `g
 
 ---
 
+## Try it: the demo branches
+
+This repository has three demo branches, `base`, `example1` and `example2`, that each change the same small prompt,
+[example/code-review-skill.md](example/code-review-skill.md). Plain git gets both merges wrong: merging `example1` into
+`base` gives a line conflict although the changes are compatible, and merging `example2` into `base` succeeds cleanly but
+produces a prompt that contradicts itself. Run the same merges with gitnl to compare:
+
+```bash
+git clone https://github.com/IBM/gitnl
+cd gitnl
+gitnl init
+# set [llm] endpoint and model in .gitnl/config, and export GITNL_API_KEY in your shell
+git switch base
+
+# 1. Compatible intents
+git merge origin/example1          # plain git: CONFLICT in example/code-review-skill.md
+git merge --abort
+gitnl merge origin/example1        # semantic merge; inspect the result with: git diff --cached
+git reset --hard origin/base       # start over
+
+# 2. Conflicting intents
+git merge --no-commit origin/example2   # plain git: clean merge, contradictory prompt (see: git diff --cached)
+git merge --abort
+gitnl merge origin/example2        # semantic check of the two intents
+git reset --hard origin/base
+```
+
+See [example/README.md](example/README.md) for details.
+
+---
+
 ## File classification
 
 By default:
@@ -270,6 +301,7 @@ src/gitnl/
   merge.py      - gitnl merge implementation
   artifacts.py  - .gitnl/merges/ persistence
 tests/           - unit tests (one file per module)
+example/         - demo prompt and instructions (see "Try it")
 ```
 
 ---
