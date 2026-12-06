@@ -1,78 +1,300 @@
-<!-- This should be the location of the title of the repository, normally the short name -->
-# repo-template
+# gitnl
 
-<!-- Build Status, is a great thing to have at the top of your repository, it shows that you take your CI/CD as first class citizens -->
-<!-- [![Build Status](https://travis-ci.org/jjasghar/ibm-cloud-cli.svg?branch=master)](https://travis-ci.org/jjasghar/ibm-cloud-cli) -->
+**Git for natural language.** A CLI wrapper around Git that adds semantic diff and merge for prompt files and other natural-language (NL) artifacts, while leaving standard Git behavior completely intact for code.
 
-<!-- Not always needed, but a scope helps the user understand in a short sentance like below, why this repo exists -->
-## Scope
+[![CI](https://github.com/IBM/gitnl/actions/workflows/ci.yml/badge.svg)](https://github.com/IBM/gitnl/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-The purpose of this project is to provide a template for new open source repositories.
+---
 
-<!-- A more detailed Usage or detailed explaination of the repository here -->
-## Usage
+## Why
 
-This repository contains some example best practices for open source repositories:
+Git's line-based diff and merge work well for source code. They work poorly for prompts. When two branches each rewrite the same paragraph of a system prompt, `git merge` produces conflict markers - but no understanding of what each change was trying to achieve or whether the two intents are even compatible.
 
-* [LICENSE](LICENSE)
-* [README.md](README.md)
-* [CONTRIBUTING.md](CONTRIBUTING.md)
-* [MAINTAINERS.md](MAINTAINERS.md)
-* [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
-<!-- A Changelog allows you to track major changes and things that happen, https://github.com/github-changelog-generator/github-changelog-generator can help automate the process -->
-* [CHANGELOG.md](CHANGELOG.md)
+gitnl solves this by routing NL files through an LLM-assisted workflow that reasons about *intent*, not line positions.
 
-> These are optional
+---
 
-<!-- The following are OPTIONAL, but strongly suggested to have in your repository. -->
-* [dco.yml](.github/dco.yml) - This enables DCO bot for you, please take a look https://github.com/probot/dco for more details.
-* [travis.yml](.travis.yml) - This is a example `.travis.yml`, please take a look https://docs.travis-ci.com/user/tutorial/ for more details.
+## What it does
 
-These may be copied into a new or existing project to make it easier for developers not on a project team to collaborate.
+| Scenario | gitnl behaviour |
+|---|---|
+| `gitnl diff` on a code file | Standard `git diff` output |
+| `gitnl diff` on an NL file | Standard diff **+** LLM-generated one-paragraph intent description |
+| `gitnl merge` - code files | Delegated entirely to `git merge` |
+| `gitnl merge` - NL file, only one branch changed | Fast-forward to that version |
+| `gitnl merge` - NL file, both branches changed | Full semantic merge: extract intents, check compatibility, generate merged file, persist intent |
+| Incompatible NL intents | Interactive: show both intents, then accept ours, accept theirs, or provide guidance |
 
-<!-- A notes section is useful for anything that isn't covered in the Usage or Scope. Like what we have below. -->
-## Notes
+The LLM is a merge *assistant*, not an author. It cannot introduce new behavioral requirements, constraints, or objectives - only combine accepted changes from the two branches.
 
-**NOTE: While this boilerplate project uses the Apache 2.0 license, when
-establishing a new repo using this template, please use the
-license that was approved for your project.**
+### Drop-in replacement for git
 
-**NOTE: This repository has been configured with the [DCO bot](https://github.com/probot/dco).
-When you set up a new repository that uses the Apache license, you should
-use the DCO to manage contributions. The DCO bot will help enforce that.
-Please contact one of the IBM GH Org stewards.**
+`gitnl` accepts any git command. The command line is matched against the declarative description in [`src/gitnl/supported.toml`](src/gitnl/supported.toml), which lists the commands and argument combinations gitnl extends. Anything that does not match (other commands, options such as `--stat`, global flags such as `-C`, path arguments, unexpected argument counts) is passed to `git` unchanged, with inherited stdio and the same exit code.
 
-<!-- Questions can be useful but optional, this gives you a place to say, "This is how to contact this project maintainers or create PRs -->
-If you have any questions or issues you can create a new [issue here][issues].
+---
 
-Pull requests are very welcome! Make sure your patches are well tested.
-Ideally create a topic branch for every separate change you make. For
-example:
+## Requirements
 
-1. Fork the repo
-2. Create your feature branch (`git checkout -b my-new-feature`)
-3. Commit your changes (`git commit -am 'Added some feature'`)
-4. Push to the branch (`git push origin my-new-feature`)
-5. Create new Pull Request
+- Python >= 3.11
+- Git on `$PATH`
+- An OpenAI-compatible LLM endpoint (OpenAI, Azure OpenAI, Ollama, vLLM, LiteLLM, etc.)
+
+---
+
+## Installation
+
+```text
+# Recommended: install as an isolated uv tool, straight from GitHub
+uv tool install git+https://github.com/IBM/gitnl
+
+# Or from a clone
+git clone https://github.com/IBM/gitnl
+cd gitnl
+uv tool install .
+```
+
+After installation, `gitnl` is available on `$PATH`.
+
+---
+
+## Development & testing local changes
+
+When developing `gitnl` locally, choose one of the following methods to test your changes with `uv`:
+
+### Option 1: Editable tool install (recommended for CLI testing)
+
+Install as an editable tool so changes to your local source files immediately take effect whenever you run `gitnl` on your `$PATH`:
+
+```bash
+uv tool install --editable --reinstall .
+```
+
+If you installed non-editably and want to reinstall the latest local changes:
+
+```bash
+uv tool install --reinstall .
+```
+
+### Option 2: Virtual environment editable install
+
+If working within a virtual environment:
+
+```bash
+uv pip install --reinstall -e ".[dev]"
+```
+
+---
+
+## Quick start
+
+### 1. Initialise a repository
+
+```bash
+cd your-repo
+gitnl init
+```
+
+This creates `.gitnl/config` (with a commented template) and `.gitnl/merges/`.
+
+### 2. Configure the LLM
+
+Edit `.gitnl/config` (repository-level) or `~/.gitnl/config` (user-level):
+
+```ini
+[llm]
+endpoint = https://api.openai.com/v1
+model = gpt-4o
+```
+
+Set your API key - **never in a config file**:
+
+```bash
+# In your shell
+export GITNL_API_KEY=sk-...
+
+# Or in a .env file at the repo root (gitignore it)
+echo "GITNL_API_KEY=sk-..." >> .env
+```
+
+gitnl loads `.env` automatically via `python-dotenv`. A shell-set variable always wins over `.env`.
+
+### 3. Diff with intent
+
+```bash
+gitnl diff                  # working tree vs HEAD
+gitnl diff feature          # working tree vs branch
+gitnl diff main..feature    # branch1 vs branch2 range syntax
+gitnl diff main feature     # two refs
+```
+
+For NL files you'll see the standard diff followed by:
+
+```
+--- NL Intent ---
+This change shifts the agent toward collecting missing information before
+answering and prioritises concise responses over exhaustive explanations.
+-----------------
+```
+
+### 4. Merge with semantic resolution
+
+```bash
+gitnl merge feature
+```
+
+- Code files: handled by `git merge` as normal.
+- NL files changed only on one branch: accepted automatically.
+- NL files changed on both branches: the semantic merge workflow runs (status updates are shown on `stderr`).
+
+If the intents are compatible, the merge completes without interaction. If they conflict:
+
+```
+[gitnl] Merging NL file: prompts/system.md
+[gitnl]   Analyzing intent for current branch (ours)...
+[gitnl]   Analyzing intent for incoming branch (theirs)...
+[gitnl]   Checking intent compatibility...
+[gitnl]   Summarizing conflict...
+
+Conflict detected in: prompts/system.md
+
+Our intent:
+The change requires the agent to always include exact pricing information.
+
+Their intent:
+The change strips all detail to a single sentence per option.
+
+Conflict:
+Ours requires exact pricing details, while theirs limits each option to one sentence.
+
+Accept [O]urs / accept [T]heirs / provide [G]uidance:
+```
+
+The `Conflict:` line is a very concise LLM-generated description of the conflict, shown to help you decide. Type `o` to keep our version, `t` to take their version, or `g` to provide freeform guidance, after which gitnl generates the merged file using that guidance.
+
+When semantic merges are resolved and staged, gitnl instructs the user to run `git commit` to complete the merge.
+
+---
+
+## File classification
+
+By default:
+
+| Extension | Classification |
+|---|---|
+| `.prompt`, `.md`, `.txt` | NL |
+| Everything else | Code |
+
+Override with glob patterns in `.gitnl/config`:
+
+```ini
+[nl]
+prompts/**
+docs/agent_specs/*.yaml
+
+[code]
+docs/generated/*.md
+```
+
+Precedence (highest first): `[code]` globs -> `[nl]` globs -> extension defaults.
+
+---
+
+## Configuration reference
+
+### `.gitnl/config` (repository) and `~/.gitnl/config` (user)
+
+Both files use INI format. Repository values override user values for the same keys.
+
+```ini
+[llm]
+endpoint = https://api.openai.com/v1   # base URL of OpenAI-compatible API
+model    = gpt-4o
+
+[nl]
+prompts/**                             # treat as NL regardless of extension
+docs/agent_specs/*.yaml
+
+[code]
+docs/generated/*.md                    # treat as code regardless of extension
+```
+
+**Secrets must never be stored in config files.** Use `GITNL_API_KEY` env var or `.env`.
+
+### Environment variables
+
+| Variable | Purpose |
+|---|---|
+| `GITNL_API_KEY` | API key for the LLM endpoint |
+| `GITNL_DEBUG=1` | Re-raise unexpected exceptions instead of printing a generic error |
+
+---
+
+## Persisted merge artifacts
+
+After each semantic merge gitnl writes:
+
+```
+.gitnl/
+  merges/
+    index               <- one line per merged file: "<path> <sha>"
+    <sha>/
+      intent.md         <- the merged intent paragraph
+```
+
+The SHA is a content hash of the intent text - identical intents share storage. Whether `.gitnl/` is committed or gitignored is the team's choice (same as `.vscode/`).
+
+---
+
+## Running tests
+
+```bash
+# Unit tests (no real git repo or LLM needed - all mocked)
+pytest tests/ -v
+```
+
+---
+
+## Project layout
+
+```
+src/gitnl/
+  cli.py        - entry point: match against supported.toml, dispatch or pass through to git
+  supported.toml - declarative list of commands/arguments gitnl extends
+  supported.py  - loader and matcher for supported.toml
+  config.py     - two-level INI config loader
+  classify.py   - NL vs code routing
+  git.py        - git subprocess wrappers
+  llm.py        - OpenAI-compatible LLM client and prompts
+  diff.py       - gitnl diff implementation
+  merge.py      - gitnl merge implementation
+  artifacts.py  - .gitnl/merges/ persistence
+tests/           - unit tests (one file per module)
+```
+
+---
+
+## Non-goals (v1)
+
+- Prompt quality assessment or validation
+- Automatic prompt improvement
+- Section-level analysis within a single file
+- Verification that merged prompts achieve their intended behaviour
+- Provider-specific integrations (the `base_url` parameter is the only customisation point)
+
+---
+
+## Contributing
+
+Contributions are welcome. Please discuss new ideas with the maintainers in
+[GitHub Discussions](https://github.com/IBM/gitnl/discussions) and reach consensus before you start implementing. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for the contribution process and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for the code
+of conduct.
+
+## Security
+
+To report a security vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## License
 
-All source files must include a Copyright and License header. The SPDX license header is 
-preferred because it can be easily scanned.
-
-If you would like to see the detailed LICENSE click [here](LICENSE).
-
-```text
-#
-# Copyright IBM Corp. {Year project was created} - {Current Year}
-# SPDX-License-Identifier: Apache-2.0
-#
-```
-## Authors
-
-Optionally, you may include a list of authors, though this is redundant with the built-in
-GitHub list of contributors.
-
-- Author: New OpenSource IBMer <new-opensource-ibmer@ibm.com>
-
-[issues]: https://github.com/IBM/repo-template/issues/new
+Apache License 2.0. See [LICENSE](LICENSE).
