@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/IBM/gitnl/discussions
+    about: "Questions and ideas: discuss and reach consensus here first"
+  - name: Security vulnerability
+    url: https://github.com/IBM/gitnl/security/advisories/new
+    about: "Report a security vulnerability privately; see SECURITY.md"

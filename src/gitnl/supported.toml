@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: Apache-2.0
+# this file has been modified with the assistance of IBM Bob
+
+# Declarative description of what gitnl adds on top of git.
+#
+# gitnl is a drop-in replacement for git. A command line is handled by gitnl
+# only if it matches one of the [[supported]] entries below; everything else
+# (other commands, options, global git flags, unmatched argument counts) is
+# passed to git unchanged.
+#
+# Fields:
+#   command   First argument on the command line (the git sub-command).
+#   handler   Name of the gitnl implementation (see gitnl.cli).
+#   min_args  Minimum number of arguments after the command.
+#   max_args  Maximum number of arguments after the command.
+#   arg_type  What every argument must be:
+#               "any" - any string
+#               "ref" - something git can resolve to a commit
+#
+# An entry never matches if any argument after the command starts with "-"
+# (options are not supported yet), or if the first argument is itself an
+# option (e.g. "gitnl -C dir status"). Entries are tried in order; the first
+# match wins.
+
+# gitnl init  -> create .gitnl/ (any extra argument means plain "git init")
+[[supported]]
+command = "init"
+handler = "init"
+min_args = 0
+max_args = 0
+arg_type = "any"
+
+# gitnl diff [<ref> [<ref>]] or gitnl diff <ref1>..<ref2>  -> diff with LLM-generated intent for NL files
+[[supported]]
+command = "diff"
+handler = "diff"
+min_args = 0
+max_args = 2
+arg_type = "ref_or_range"
+
+# gitnl merge <branch>  -> merge with semantic handling for NL files
+[[supported]]
+command = "merge"
+handler = "merge"
+min_args = 1
+max_args = 1
+arg_type = "ref"

@@ -1,0 +1,46 @@
+[project]
+name = "gitnl"
+version = "0.1.0"
+description = "Git for natural language: semantic diff and merge for prompts and other natural-language files."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Karen Yorav", email = "yorav@il.ibm.com" }]
+maintainers = [{ name = "Karen Yorav", email = "yorav@il.ibm.com" }]
+keywords = ["git", "llm", "prompt-engineering", "semantic-merge", "cli"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Version Control :: Git",
+]
+dependencies = [
+    "openai>=1.0",
+    "python-dotenv>=1.2.3",
+]
+
+[project.urls]
+Homepage = "https://github.com/IBM/gitnl"
+Issues = "https://github.com/IBM/gitnl/issues"
+Changelog = "https://github.com/IBM/gitnl/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+gitnl = "gitnl.cli:main"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/gitnl"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
