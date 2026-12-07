@@ -23,18 +23,27 @@ from gitnl import artifacts, classify, git, llm
 from gitnl.config import get_classification_rules, get_llm_config
 
 
-def run_merge(branch: str, config) -> None:
+def run_merge(branch: str, config) -> int:
     """Execute ``gitnl merge <branch>``.
 
     Args:
         branch: Name of the branch to merge into the current branch.
         config: Merged ConfigParser from :func:`gitnl.config.load_config`.
+
+    Returns:
+        0 if the merge left no unmerged paths, 1 otherwise.
+
+    Raises:
+        git.GitError: if ``git merge`` refuses to run (for example because of
+            local changes). No files are touched in that case.
     """
-    # Step 0 — find the common ancestor
-    merge_base = git.get_merge_base("HEAD", branch)
+    # Step 0 — find the common ancestor. Pin our side to a SHA, because a
+    # clean ``git merge`` moves HEAD to the new merge commit.
+    our_ref = git.run_git("rev-parse", "HEAD")
+    merge_base = git.get_merge_base(our_ref, branch)
 
     # Determine which files changed on each side relative to the merge base
-    our_changed = set(git.get_changed_files(merge_base, "HEAD"))
+    our_changed = set(git.get_changed_files(merge_base, our_ref))
     their_changed = set(git.get_changed_files(merge_base, branch))
 
     all_changed = our_changed | their_changed
@@ -42,30 +51,49 @@ def run_merge(branch: str, config) -> None:
     classified = classify.classify_files(list(all_changed), rules)
     nl_files = set(classified["nl"])
 
-    # Run git merge unconditionally — handles all code files via standard Git.
-    # For NL files that need semantic merging, conflict markers may be present
-    # after this step; semantic merge replaces them.
-    try:
-        git.run_git("merge", branch)
-    except git.GitError:
-        # git merge exits non-zero on conflicts — that's expected for NL files.
-        # We continue and resolve NL conflicts semantically below.
-        pass
+    # Run git merge — handles all code files via standard Git. For NL files
+    # that need semantic merging, conflict markers may be present after this
+    # step; semantic merge replaces them.
+    returncode, out, err = git.merge(branch)
+    if out:
+        print(out, end="" if out.endswith("\n") else "\n", flush=True)
+    if err:
+        print(err, end="" if err.endswith("\n") else "\n", file=sys.stderr, flush=True)
+
+    # Exit code 1 with MERGE_HEAD present means the merge stopped with
+    # conflicts, which we go on to resolve. Anything else non-zero means git
+    # refused to merge (local changes, unrelated histories, a merge already
+    # in progress, ...): stop without touching any files.
+    conflicted = returncode == 1 and git.is_merge_in_progress()
+    if returncode != 0 and not conflicted:
+        raise git.GitError("git merge did not run; no files were changed.")
 
     # NL files changed only on their branch — accept their version
     only_theirs = (their_changed - our_changed) & nl_files
-    for path in only_theirs:
+    for path in sorted(only_theirs):
         git.run_git("checkout", branch, "--", path)
 
     # NL files changed on both branches — semantic merge
     both_changed = (our_changed & their_changed) & nl_files
     merged_count = 0
-    for path in both_changed:
-        if _semantic_merge_file(path, merge_base, "HEAD", branch, config):
+    failed: set[str] = set()
+    for path in sorted(both_changed):
+        if _semantic_merge_file(path, merge_base, our_ref, branch, config):
             merged_count += 1
+        else:
+            failed.add(path)
 
-    if merged_count > 0:
-        print("[gitnl] All NL merges resolved and staged. Run 'git commit' to complete the merge.")
+    unmerged = sorted(set(git.get_unmerged_files()) | failed)
+    if unmerged:
+        print("[gitnl] The following paths are still unmerged:", file=sys.stderr)
+        for path in unmerged:
+            print(f"  {path}", file=sys.stderr)
+        print("[gitnl] Resolve them, stage them with 'git add', then run 'git commit'.", file=sys.stderr)
+        return 1
+
+    if merged_count > 0 or conflicted:
+        print("[gitnl] All merges resolved and staged. Run 'git commit' to complete the merge.")
+    return 0
 
 
 def _semantic_merge_file(

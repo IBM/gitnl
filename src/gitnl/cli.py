@@ -68,7 +68,8 @@ def cmd_merge(args: argparse.Namespace) -> None:
     from gitnl import merge as merge_mod
 
     config = load_config()
-    merge_mod.run_merge(args.branch, config)
+    if merge_mod.run_merge(args.branch, config) != 0:
+        sys.exit(1)
 
 
 # ---------------------------------------------------------------------------

@@ -198,3 +198,39 @@ def passthrough(args: list[str]) -> int:
 def current_branch(cwd: str | None = None) -> str:
     """Return the name of the currently checked-out branch."""
     return run_git("rev-parse", "--abbrev-ref", "HEAD", cwd=cwd)
+
+
+def merge(branch: str, cwd: str | None = None) -> tuple[int, str, str]:
+    """Run ``git merge <branch>`` and return ``(returncode, stdout, stderr)``.
+
+    Output is captured (so git does not open an editor for the merge commit
+    message) and returned so the caller can show it to the user.
+    """
+    result = subprocess.run(
+        ["git", "merge", branch],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    return result.returncode, result.stdout or "", result.stderr or ""
+
+
+def is_merge_in_progress(cwd: str | None = None) -> bool:
+    """Return True if ``MERGE_HEAD`` exists, i.e. a merge stopped with conflicts."""
+    result = subprocess.run(
+        ["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    return result.returncode == 0
+
+
+def get_unmerged_files(cwd: str | None = None) -> list[str]:
+    """Return the paths that are still unmerged in the index."""
+    raw = run_git("diff", "--name-only", "--diff-filter=U", cwd=cwd)
+    return [line for line in raw.splitlines() if line]
