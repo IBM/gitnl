@@ -272,3 +272,78 @@ def test_merge_write_failure_aborts(
     assert "Error writing merged file" in captured.err
     assert "Run 'git commit' to complete the merge." not in captured.out
     mock_save.assert_not_called()
+
+
+@patch("gitnl.merge.artifacts.save_merged_intent")
+@patch("gitnl.merge.Path")
+@patch(
+    "gitnl.merge.llm.generate_merged_intent",
+    return_value={
+        "merged_content": "<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> feature\n",
+        "merged_intent": "broken",
+    },
+)
+@patch("gitnl.merge.llm.check_intent_compatibility", return_value={"compatible": True})
+@patch("gitnl.merge.llm.generate_intent", side_effect=["our intent", "their intent"])
+@patch("gitnl.merge.llm.make_client", return_value=MagicMock())
+@patch("gitnl.merge.git.get_diff", return_value="diff")
+@patch("gitnl.merge.git.get_file_at_ref", return_value="clean content")
+@patch("gitnl.merge.git.run_git")
+@patch(
+    "gitnl.merge.git.get_changed_files",
+    side_effect=[["README.md"], ["README.md"]],
+)
+@patch("gitnl.merge.git.get_merge_base", return_value="abc123")
+def test_merge_rejects_conflict_markers(
+    mock_base, mock_changed, mock_run_git, mock_file_at_ref, mock_diff,
+    mock_make_client, mock_gen_intent, mock_compat, mock_merged, mock_path,
+    mock_save, monkeypatch, capsys
+):
+    """LLM returning conflict markers is rejected without writing, staging, or saving intent."""
+    monkeypatch.setenv("GITNL_API_KEY", "test-key")
+
+    run_merge("feature", _make_config())
+
+    captured = capsys.readouterr()
+    assert "conflict markers" in captured.err
+    assert "Run 'git commit' to complete the merge." not in captured.out
+    mock_path.return_value.write_text.assert_not_called()
+    assert not any(c.args and c.args[0] == "add" for c in mock_run_git.call_args_list)
+    mock_save.assert_not_called()
+
+
+@patch("gitnl.merge.artifacts.save_merged_intent")
+@patch("gitnl.merge.Path")
+@patch(
+    "gitnl.merge.llm.generate_merged_intent",
+    return_value={
+        "merged_content": "Heading\n=======\nUpdated body\n",
+        "merged_intent": "updated heading body",
+    },
+)
+@patch("gitnl.merge.llm.check_intent_compatibility", return_value={"compatible": True})
+@patch("gitnl.merge.llm.generate_intent", side_effect=["our intent", "their intent"])
+@patch("gitnl.merge.llm.make_client", return_value=MagicMock())
+@patch("gitnl.merge.git.get_diff", return_value="diff")
+@patch("gitnl.merge.git.get_file_at_ref", return_value="Heading\n=======\nOld body\n")
+@patch("gitnl.merge.git.run_git")
+@patch(
+    "gitnl.merge.git.get_changed_files",
+    side_effect=[["README.md"], ["README.md"]],
+)
+@patch("gitnl.merge.git.get_merge_base", return_value="abc123")
+def test_merge_allows_preexisting_marker_lines(
+    mock_base, mock_changed, mock_run_git, mock_file_at_ref, mock_diff,
+    mock_make_client, mock_gen_intent, mock_compat, mock_merged, mock_path,
+    mock_save, monkeypatch
+):
+    """Lines matching marker syntax that already existed in base/ours/theirs are allowed."""
+    monkeypatch.setenv("GITNL_API_KEY", "test-key")
+
+    run_merge("feature", _make_config())
+
+    mock_path.return_value.write_text.assert_called_once_with(
+        "Heading\n=======\nUpdated body\n", encoding="utf-8"
+    )
+    mock_run_git.assert_any_call("add", "README.md")
+    mock_save.assert_called_once_with("README.md", "updated heading body")
