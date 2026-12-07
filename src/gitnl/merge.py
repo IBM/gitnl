@@ -125,10 +125,10 @@ def _semantic_merge_file(
             ).strip().lower()
             if answer.startswith("o"):
                 result = {"merged_content": our_content, "merged_intent": our_intent}
-                return _apply_and_persist(result, path, config)
+                return _apply_and_persist(result, path, config, (base_content, our_content, their_content))
             if answer.startswith("t"):
                 result = {"merged_content": their_content, "merged_intent": their_intent}
-                return _apply_and_persist(result, path, config)
+                return _apply_and_persist(result, path, config, (base_content, our_content, their_content))
             if answer.startswith("g"):
                 break
             print("Please enter O, T, or G.")
@@ -144,10 +144,25 @@ def _semantic_merge_file(
         our_intent, their_intent, guidance=guidance
     )
 
-    return _apply_and_persist(result, path, config)
+    return _apply_and_persist(result, path, config, (base_content, our_content, their_content))
 
 
-def _apply_and_persist(result: dict, path: str, config) -> bool:
+def _has_new_conflict_markers(merged_content: str, source_contents: tuple[str, ...]) -> bool:
+    existing = {line for src in source_contents for line in src.splitlines()}
+    for line in merged_content.splitlines():
+        if line in existing:
+            continue
+        if line.startswith("<<<<<<< ") or line.startswith(">>>>>>> ") or line == "=======":
+            return True
+    return False
+
+
+def _apply_and_persist(
+    result: dict,
+    path: str,
+    config,
+    source_contents: tuple[str, ...] = (),
+) -> bool:
     """Write the merged file content to disk and persist the merged intent.
 
     The LLM returns the complete merged file content in ``merged_content``.
@@ -157,6 +172,13 @@ def _apply_and_persist(result: dict, path: str, config) -> bool:
     merged_content = result.get("merged_content", "")
     if not merged_content:
         print(f"[gitnl] Error: LLM returned empty merged_content for {path}", file=sys.stderr)
+        return False
+
+    if _has_new_conflict_markers(merged_content, source_contents):
+        print(
+            f"[gitnl] Error: merged_content for {path} contains unresolved conflict markers",
+            file=sys.stderr,
+        )
         return False
 
     try:
