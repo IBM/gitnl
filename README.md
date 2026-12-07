@@ -58,34 +58,6 @@ After installation, `gitnl` is available on `$PATH`.
 
 ---
 
-## Development & testing local changes
-
-When developing `gitnl` locally, choose one of the following methods to test your changes with `uv`:
-
-### Option 1: Editable tool install (recommended for CLI testing)
-
-Install as an editable tool so changes to your local source files immediately take effect whenever you run `gitnl` on your `$PATH`:
-
-```bash
-uv tool install --editable --reinstall .
-```
-
-If you installed non-editably and want to reinstall the latest local changes:
-
-```bash
-uv tool install --reinstall .
-```
-
-### Option 2: Virtual environment editable install
-
-If working within a virtual environment:
-
-```bash
-uv pip install --reinstall -e ".[dev]"
-```
-
----
-
 ## Quick start
 
 ### 1. Initialise a repository
@@ -277,35 +249,6 @@ The SHA is a content hash of the intent text - identical intents share storage. 
 
 ---
 
-## Running tests
-
-```bash
-# Unit tests (no real git repo or LLM needed - all mocked)
-pytest tests/ -v
-```
-
----
-
-## Project layout
-
-```
-src/gitnl/
-  cli.py        - entry point: match against supported.toml, dispatch or pass through to git
-  supported.toml - declarative list of commands/arguments gitnl extends
-  supported.py  - loader and matcher for supported.toml
-  config.py     - two-level INI config loader
-  classify.py   - NL vs code routing
-  git.py        - git subprocess wrappers
-  llm.py        - OpenAI-compatible LLM client and prompts
-  diff.py       - gitnl diff implementation
-  merge.py      - gitnl merge implementation
-  artifacts.py  - .gitnl/merges/ persistence
-tests/           - unit tests (one file per module)
-example/         - demo prompt and instructions (see "Try it")
-```
-
----
-
 ## Non-goals (v1)
 
 - Prompt quality assessment or validation
@@ -322,6 +265,7 @@ Contributions are welcome. Please discuss new ideas with the maintainers in
 [GitHub Discussions](https://github.com/IBM/gitnl/discussions) and reach consensus before you start implementing. See
 [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution process and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for the code
 of conduct.
+Development setup, running tests, and the project layout are also described in CONTRIBUTING.md.
 
 ## Security
 

@@ -1,6 +1,6 @@
 # gitnl
 
-This repo implements the `gitnl` tool. Refer to the README.md to understand what it does and the overall repo structure.
+This repo implements the `gitnl` tool. Refer to the README.md to understand what it does, and to CONTRIBUTING.md for the development setup, testing, and the overall repo structure.
 
 ## General instructions
 
@@ -8,7 +8,7 @@ Generate Markdown using only ASCII characters. Do not use Unicode symbols, emoji
 
 ## Keeping documentation up to date
 
-The README.md is the source of truth for user-visible behavior, so it must stay in sync with the code. Whenever you change behavior, CLI surface, configuration, or file layout, update the README.md in the same change. If the README contradicts the code, fix the README (or flag the discrepancy to the user if the intended behavior is unclear). Do not finish a task until the README reflects the final state.
+The README.md is the source of truth for user-visible behavior, so it must stay in sync with the code. Whenever you change behavior, CLI surface, configuration, or the files gitnl writes (such as `.gitnl/`), update the README.md in the same change. The README is for users only: put development setup, testing, and source layout in CONTRIBUTING.md, and update CONTRIBUTING.md whenever you change the development workflow or the source layout. If the README contradicts the code, fix the README (or flag the discrepancy to the user if the intended behavior is unclear). Do not finish a task until the README reflects the final state.
 
 ## Contributions
 
