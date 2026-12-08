@@ -55,6 +55,9 @@ def run_merge(branch: str, config) -> None:
     # NL files changed only on their branch — accept their version
     only_theirs = (their_changed - our_changed) & nl_files
     for path in only_theirs:
+        # Git already applied incoming deletions; there is no file to check out.
+        if git.get_file_at_ref(branch, path) is None:
+            continue
         git.run_git("checkout", branch, "--", path)
 
     # NL files changed on both branches — semantic merge
