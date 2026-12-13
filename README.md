@@ -116,7 +116,7 @@ gitnl merge feature
 ```
 
 - Code files: handled by `git merge` as normal.
-- NL files changed only on one branch: accepted automatically.
+- NL files changed only on one branch: accepted automatically, including deletions.
 - NL files changed on both branches: the semantic merge workflow runs (status updates are shown on `stderr`).
 
 If the intents are compatible, the merge completes without interaction. If they conflict:

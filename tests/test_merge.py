@@ -96,6 +96,28 @@ def test_merge_only_their_nl_changed(
     assert "Run 'git commit' to complete the merge." not in out
 
 
+@pytest.mark.parametrize("their_content", [None, "", "updated prompt\n"])
+@patch("gitnl.merge.llm.make_client")
+@patch("gitnl.merge.git.get_file_at_ref")
+@patch("gitnl.merge.git.run_git")
+@patch("gitnl.merge.git.get_changed_files", side_effect=[[], ["README.md"]])
+@patch("gitnl.merge.git.get_merge_base", return_value="abc123")
+def test_merge_only_their_nl_deleted_or_present(
+    mock_base, mock_changed, mock_run_git, mock_file_at_ref, mock_make_client,
+    their_content,
+):
+    """Keep incoming deletions, but still accept empty and nonempty files."""
+    mock_file_at_ref.return_value = their_content
+
+    run_merge("feature", _make_config())
+
+    expected = [call("merge", "feature")]
+    if their_content is not None:
+        expected.append(call("checkout", "feature", "--", "README.md"))
+    assert mock_run_git.call_args_list == expected
+    mock_make_client.assert_not_called()
+
+
 @patch("gitnl.merge.artifacts.save_merged_intent")
 @patch("gitnl.merge.Path")
 @patch("gitnl.merge.llm.generate_merged_intent")
