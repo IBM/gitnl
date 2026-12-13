@@ -6,7 +6,17 @@ from unittest.mock import MagicMock, call, patch
 
 import pytest
 
+from gitnl.git import GitError
 from gitnl.merge import run_merge
+
+
+@pytest.fixture(autouse=True)
+def _git_merge_state():
+    """By default git merge succeeds cleanly and leaves no unmerged paths."""
+    with patch("gitnl.merge.git.merge", return_value=(0, "", "")) as m_merge, \
+         patch("gitnl.merge.git.is_merge_in_progress", return_value=False) as m_progress, \
+         patch("gitnl.merge.git.get_unmerged_files", return_value=[]) as m_unmerged:
+        yield {"merge": m_merge, "in_progress": m_progress, "unmerged": m_unmerged}
 
 
 def _make_config():
@@ -272,3 +282,133 @@ def test_merge_write_failure_aborts(
     assert "Error writing merged file" in captured.err
     assert "Run 'git commit' to complete the merge." not in captured.out
     mock_save.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# git merge outcome handling
+# ---------------------------------------------------------------------------
+
+
+@patch("gitnl.merge.Path")
+@patch("gitnl.merge.llm.generate_intent")
+@patch("gitnl.merge.git.run_git")
+@patch(
+    "gitnl.merge.git.get_changed_files",
+    side_effect=[["README.md", "a.md"], ["README.md", "b.md"]],
+)
+@patch("gitnl.merge.git.get_merge_base", return_value="abc123")
+def test_merge_refused_touches_nothing(
+    mock_base, mock_changed, mock_run_git, mock_gen_intent, mock_path,
+    _git_merge_state, monkeypatch, capsys
+):
+    """git merge refuses to run -> git's error shown, GitError raised, no files touched."""
+    monkeypatch.setenv("GITNL_API_KEY", "test-key")
+    _git_merge_state["merge"].return_value = (
+        128, "", "error: Your local changes would be overwritten by merge.\n"
+    )
+    _git_merge_state["in_progress"].return_value = True  # e.g. a merge already in progress
+
+    with pytest.raises(GitError, match="no files were changed"):
+        run_merge("feature", _make_config())
+
+    assert "Your local changes would be overwritten" in capsys.readouterr().err
+    assert [c for c in mock_run_git.call_args_list if c[0][0] in ("checkout", "add")] == []
+    mock_gen_intent.assert_not_called()
+    mock_path.return_value.write_text.assert_not_called()
+
+
+@patch("gitnl.merge.git.run_git")
+@patch("gitnl.merge.git.get_changed_files", side_effect=[[], ["README.md"]])
+@patch("gitnl.merge.git.get_merge_base", return_value="abc123")
+def test_merge_exit_1_without_merge_head_is_refusal(
+    mock_base, mock_changed, mock_run_git, _git_merge_state
+):
+    """Exit code 1 but no MERGE_HEAD -> treated as a refusal."""
+    _git_merge_state["merge"].return_value = (1, "", "fatal: refusing to merge unrelated histories\n")
+    with pytest.raises(GitError):
+        run_merge("feature", _make_config())
+    assert [c for c in mock_run_git.call_args_list if c[0][0] == "checkout"] == []
+
+
+@patch("gitnl.merge.artifacts.save_merged_intent")
+@patch("gitnl.merge.Path")
+@patch("gitnl.merge.llm.generate_merged_intent", return_value=_MERGE_RESULT)
+@patch("gitnl.merge.llm.check_intent_compatibility", return_value={"compatible": True})
+@patch("gitnl.merge.llm.generate_intent", side_effect=["our intent", "their intent"])
+@patch("gitnl.merge.llm.make_client", return_value=MagicMock())
+@patch("gitnl.merge.git.get_diff", return_value="diff")
+@patch("gitnl.merge.git.get_file_at_ref", return_value="content")
+@patch("gitnl.merge.git.run_git")
+@patch(
+    "gitnl.merge.git.get_changed_files",
+    side_effect=[["README.md", "main.py"], ["README.md", "main.py"]],
+)
+@patch("gitnl.merge.git.get_merge_base", return_value="abc123")
+def test_merge_conflicts_continue_and_report_code_conflicts(
+    mock_base, mock_changed, mock_run_git, mock_file_at_ref, mock_diff,
+    mock_make_client, mock_gen_intent, mock_compat, mock_merged, mock_path,
+    mock_save, _git_merge_state, monkeypatch, capsys
+):
+    """Merge stops with conflicts -> semantic merge runs, git output shown, code conflict listed, exit 1."""
+    monkeypatch.setenv("GITNL_API_KEY", "test-key")
+    _git_merge_state["merge"].return_value = (
+        1, "CONFLICT (content): Merge conflict in main.py\n", ""
+    )
+    _git_merge_state["in_progress"].return_value = True
+    _git_merge_state["unmerged"].return_value = ["main.py"]
+
+    assert run_merge("feature", _make_config()) == 1
+
+    captured = capsys.readouterr()
+    assert "CONFLICT (content): Merge conflict in main.py" in captured.out
+    mock_save.assert_called_once_with("README.md", _MERGE_RESULT["merged_intent"])
+    assert "still unmerged" in captured.err
+    assert "  main.py" in captured.err
+    assert "  README.md" not in captured.err
+    assert "All merges resolved" not in captured.out
+
+
+@patch("gitnl.merge.artifacts.save_merged_intent")
+@patch("gitnl.merge.Path")
+@patch("gitnl.merge.llm.generate_merged_intent", return_value=_MERGE_RESULT)
+@patch("gitnl.merge.llm.check_intent_compatibility", return_value={"compatible": True})
+@patch("gitnl.merge.llm.generate_intent", side_effect=["i1", "i2", "i3", "i4"])
+@patch("gitnl.merge.llm.make_client", return_value=MagicMock())
+@patch("gitnl.merge.git.get_diff", return_value="diff")
+@patch("gitnl.merge.git.get_file_at_ref", return_value="content")
+@patch("gitnl.merge.git.run_git")
+@patch(
+    "gitnl.merge.git.get_changed_files",
+    side_effect=[["a.md", "b.md"], ["a.md", "b.md"]],
+)
+@patch("gitnl.merge.git.get_merge_base", return_value="abc123")
+def test_merge_partial_failure_not_reported_as_success(
+    mock_base, mock_changed, mock_run_git, mock_file_at_ref, mock_diff,
+    mock_make_client, mock_gen_intent, mock_compat, mock_merged, mock_path,
+    mock_save, _git_merge_state, monkeypatch, capsys
+):
+    """One semantic merge succeeds, one fails -> failed path listed, no success message."""
+    monkeypatch.setenv("GITNL_API_KEY", "test-key")
+    _git_merge_state["merge"].return_value = (1, "", "")
+    _git_merge_state["in_progress"].return_value = True
+    mock_merged.side_effect = [_MERGE_RESULT, {"merged_content": "", "merged_intent": ""}]
+
+    assert run_merge("feature", _make_config()) == 1
+
+    captured = capsys.readouterr()
+    assert "  b.md" in captured.err
+    assert "  a.md" not in captured.err
+    assert "All merges resolved" not in captured.out
+
+
+@patch("gitnl.merge.git.run_git")
+@patch("gitnl.merge.git.get_changed_files", side_effect=[["main.py"], ["main.py"]])
+@patch("gitnl.merge.git.get_merge_base", return_value="abc123")
+def test_merge_code_conflicts_resolved_reports_success(
+    mock_base, mock_changed, mock_run_git, _git_merge_state, capsys
+):
+    """Merge stopped with conflicts that are all resolved -> success message, exit 0."""
+    _git_merge_state["merge"].return_value = (1, "", "")
+    _git_merge_state["in_progress"].return_value = True
+    assert run_merge("feature", _make_config()) == 0
+    assert "All merges resolved and staged" in capsys.readouterr().out

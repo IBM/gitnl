@@ -144,7 +144,9 @@ Accept [O]urs / accept [T]heirs / provide [G]uidance:
 
 The `Conflict:` line is a very concise LLM-generated description of the conflict, shown to help you decide. Type `o` to keep our version, `t` to take their version, or `g` to provide freeform guidance, after which gitnl generates the merged file using that guidance.
 
-When semantic merges are resolved and staged, gitnl instructs the user to run `git commit` to complete the merge.
+The output of `git merge` is shown as usual. If `git merge` refuses to run (for example because of uncommitted local changes, unrelated histories, or a merge already in progress), gitnl prints git's error, exits with a non-zero status, and does not touch any files.
+
+When the merge finishes, gitnl lists any paths that are still unmerged (code conflicts left by `git merge` and NL files whose semantic merge failed) and exits with status 1, so you can resolve them, `git add` them, and run `git commit`. Only when nothing is left unmerged does gitnl report that all merges are resolved and staged, and instruct you to run `git commit` to complete the merge.
 
 ---
 

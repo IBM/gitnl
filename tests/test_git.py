@@ -145,3 +145,37 @@ def test_is_ref_or_range(mock_is_ref):
     assert is_ref_or_range("invalid..feature") is False
     assert is_ref_or_range("invalid") is False
     assert is_ref_or_range("..") is False
+
+
+# ---------------------------------------------------------------------------
+# merge helpers
+# ---------------------------------------------------------------------------
+
+
+@patch("gitnl.git.subprocess.run")
+def test_merge_returns_code_and_output(mock_run):
+    from gitnl.git import merge
+
+    mock_run.return_value = _mock_run(returncode=1, stdout="CONFLICT", stderr="err")
+    assert merge("feature") == (1, "CONFLICT", "err")
+    assert mock_run.call_args[0][0] == ["git", "merge", "feature"]
+
+
+@patch("gitnl.git.subprocess.run")
+def test_is_merge_in_progress(mock_run):
+    from gitnl.git import is_merge_in_progress
+
+    mock_run.return_value = _mock_run(returncode=0, stdout="abc\n")
+    assert is_merge_in_progress() is True
+    assert mock_run.call_args[0][0] == ["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"]
+    mock_run.return_value = _mock_run(returncode=1)
+    assert is_merge_in_progress() is False
+
+
+@patch("gitnl.git.subprocess.run")
+def test_get_unmerged_files(mock_run):
+    from gitnl.git import get_unmerged_files
+
+    mock_run.return_value = _mock_run(stdout="a.py\nb.md\n")
+    assert get_unmerged_files() == ["a.py", "b.md"]
+    assert mock_run.call_args[0][0] == ["git", "diff", "--name-only", "--diff-filter=U"]
