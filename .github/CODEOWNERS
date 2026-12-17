@@ -1,2 +1,7 @@
+# Default owner for everything
 * @kyorav
-/example/ @kyorav
+
+# Security-sensitive paths: CI, repository configuration, build and dependencies
+/.github/ @kyorav
+/pyproject.toml @kyorav
+/uv.lock @kyorav

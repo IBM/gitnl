@@ -3,7 +3,7 @@ name = "gitnl"
 version = "0.1.0"
 description = "Git for natural language: semantic diff and merge for prompts and other natural-language files."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "Karen Yorav", email = "yorav@il.ibm.com" }]
@@ -14,9 +14,9 @@ classifiers = [
     "Environment :: Console",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Software Development :: Version Control :: Git",
 ]
 dependencies = [

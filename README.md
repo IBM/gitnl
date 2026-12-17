@@ -36,7 +36,7 @@ The LLM is a merge *assistant*, not an author. It cannot introduce new behaviora
 
 ## Requirements
 
-- Python >= 3.11
+- Python >= 3.12
 - Git on `$PATH`
 - An OpenAI-compatible LLM endpoint (OpenAI, Azure OpenAI, Ollama, vLLM, LiteLLM, etc.)
 
@@ -263,11 +263,11 @@ The SHA is a content hash of the intent text - identical intents share storage. 
 
 ## Contributing
 
-Contributions are welcome. Please discuss new ideas with the maintainers in
-[GitHub Discussions](https://github.com/IBM/gitnl/discussions) and reach consensus before you start implementing. See
-[CONTRIBUTING.md](CONTRIBUTING.md) for the contribution process and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for the code
-of conduct.
-Development setup, running tests, and the project layout are also described in CONTRIBUTING.md.
+Bug reports, ideas, discussions, and contributions are welcome. Every pull request from a contributor who is not a maintainer must be
+linked to an [issue](https://github.com/IBM/gitnl/issues); for a substantive change, open the issue and wait for maintainer
+feedback before you start implementing. See [CONTRIBUTING.md](CONTRIBUTING.md) for the
+contribution process, including the policy on AI-assisted contributions, and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for
+the code of conduct. The project maintainers are listed in [MAINTAINERS.md](MAINTAINERS.md).
 
 ## Security
 

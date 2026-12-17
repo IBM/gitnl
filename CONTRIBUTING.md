@@ -1,14 +1,18 @@
 # Contributing to gitnl
 
-Our project welcomes external contributions. If you have an itch, please feel
-free to scratch it! 
+gitnl welcomes external participation. We value meaningful collaboration over contribution volume, and we try to keep
+the process light for anyone who wants to help improve the project.
 
-This document describes how to propose changes, set up a
-development environment, run the tests, and find your way around the code. For
-what gitnl does and how to use it, see the [README](README.md).
+This document describes how to propose changes, what we expect from a pull request, how review works, and how to set
+up a development environment, run the tests, and find your way around the code. For what gitnl does and how to use it,
+see the [README](README.md). Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-- [Contributing in general](#contributing-in-general)
+- [Ways to contribute](#ways-to-contribute)
 - [Communication](#communication)
+- [Before you start](#before-you-start)
+- [AI-assisted contributions](#ai-assisted-contributions)
+- [Pull request requirements](#pull-request-requirements)
+- [Review and acceptance](#review-and-acceptance)
 - [Development setup](#development-setup)
 - [Testing](#testing)
 - [Project layout](#project-layout)
@@ -16,53 +20,98 @@ what gitnl does and how to use it, see the [README](README.md).
 - [Submitting a pull request](#submitting-a-pull-request)
 - [Legal](#legal)
 
-## Contributing in general
+## Ways to contribute
 
-To contribute code or documentation, please submit a [pull request](https://github.com/IBM/gitnl/pulls).
+Anyone is welcome to:
 
-A good way to familiarize yourself with the codebase and contribution process is
-to look for and tackle low-hanging fruit in the [issue tracker](https://github.com/IBM/gitnl/issues).
-Before embarking on a more ambitious contribution, please quickly [get in touch](#communication) with us.
+- Report bugs.
+- Request features.
+- Take part in technical discussions.
+- Improve the documentation.
+- Add tests and fix bugs.
+- Contribute substantive implementation work.
 
-**Note: We appreciate your effort, and want to avoid a situation where a contribution
-requires extensive rework (by you or by us), sits in backlog for a long time, or
-cannot be accepted at all!**
-
-### Proposing new features
-
-If you would like to implement a new feature, please [raise an issue](https://github.com/IBM/gitnl/issues)
-before sending a pull request so the feature can be discussed. This is to avoid
-you wasting your valuable time working on a feature that the project developers
-are not interested in accepting into the code base.
-
-Please discuss new ideas with the maintainers in a GitHub issue or in
-[GitHub Discussions](https://github.com/IBM/gitnl/discussions) and reach consensus on the approach before you start
-implementing. Pull requests for features that were not discussed first may be closed.
-
-### Fixing bugs
-
-If you would like to fix a bug, please [raise an issue](https://github.com/IBM/gitnl/issues) before sending a
-pull request so it can be tracked.
-
-### Merge approval
-
-The project currently has a single maintainer. A change needs the approval of a maintainer listed in
-[MAINTAINERS.md](MAINTAINERS.md) and passing CI and DCO checks.
+External contributions are welcome and are judged on their technical merit. The maintainers decide which changes to
+review and accept (see [Review and acceptance](#review-and-acceptance)).
 
 ## Communication
 
-Use [GitHub Issues](https://github.com/IBM/gitnl/issues) for bugs and feature requests and
-[GitHub Discussions](https://github.com/IBM/gitnl/discussions) for questions and design discussions. Please discuss new
-ideas and reach consensus with the maintainers before implementing them.
+Use [GitHub Issues](https://github.com/IBM/gitnl/issues) for bugs and proposed changes and
+[GitHub Discussions](https://github.com/IBM/gitnl/discussions) for questions and open-ended design ideas.
 
 To report a security vulnerability, do not open a public issue; follow [SECURITY.md](SECURITY.md) instead.
+
+## Before you start
+
+Every pull request from a contributor who is not a maintainer must be linked to an issue. Pull requests without one
+may be closed without review.
+
+For a substantive change, such as a new feature, a behavior change, a refactoring, or a new dependency, open the issue
+before you start implementing. Describe:
+
+- The problem you want to solve.
+- Why it matters.
+- The approach you propose.
+
+Then wait for feedback from a maintainer before investing significant effort. This is a quick check that the idea fits
+the project and that the approach is sound, so that neither you nor we spend time on work that cannot be merged. A
+maintainer agreeing that a change is worth pursuing does not guarantee that the resulting pull request will be accepted;
+the pull request is still reviewed on its own merits.
+
+For small, clearly justified fixes, such as typos, broken links, or an obvious bug with a focused fix and a test, a
+short issue is enough, and you can open the pull request right away without waiting for feedback.
+
+## AI-assisted contributions
+
+You are welcome to use AI coding tools responsibly. We do not reject a contribution merely because AI was involved.
+Whatever tools you use:
+
+- You must understand every change you submit and be able to explain it during review.
+- You are responsible for its correctness, security, licensing, and testing. Your DCO sign-off (see [Legal](#legal))
+  applies to AI-assisted work exactly as it does to any other work.
+- Disclose in the pull request description when a substantial part of the change was generated by an AI tool. This
+  helps reviewers; it is not a substitute for review and says nothing about whether the change is safe.
+
+Mass-generated, speculative, trivial, or low-effort pull requests are discouraged, and contributions made mainly to
+accumulate GitHub contribution history are not welcome. We look at the quality of the contribution and the behavior
+around it, not at who or what produced it. Maintainers may close submissions that do not meet these standards without a
+detailed review.
+
+## Pull request requirements
+
+Every pull request must include:
+
+- A clear description of the problem it addresses.
+- An explanation of the implementation.
+- A link to the issue it addresses (required for contributors who are not maintainers, see
+  [Before you start](#before-you-start)).
+- Tests for the change, or an explanation of why tests are not needed.
+- Any new or changed dependencies, and any significant security implications.
+- A disclosure of substantial AI-generated content (see [AI-assisted contributions](#ai-assisted-contributions)).
+
+Keep each pull request focused on one change. You must be able to explain, and take responsibility for, everything in it.
+
+## Review and acceptance
+
+- Submitting a pull request does not guarantee review or acceptance.
+- Maintainers prioritize contributions according to project needs, quality, and available capacity.
+- Maintainers may ask for more explanation, tests, or revisions.
+- Maintainers may close pull requests that are out of scope, insufficiently justified, or inconsistent with project
+  standards.
+- Changes to dependencies, build configuration, CI workflows, or release processes receive extra scrutiny (see
+  [SECURITY.md](SECURITY.md)).
+- Having contributions accepted does not by itself grant trusted-contributor status or repository permissions (see
+  [MAINTAINERS.md](MAINTAINERS.md)).
+
+The project currently has a single maintainer. A change needs the approval of an authorized maintainer listed in
+[MAINTAINERS.md](MAINTAINERS.md) and passing CI and DCO checks before it is merged.
 
 ## Development setup
 
 Prerequisites:
 
 - [uv](https://docs.astral.sh/uv/)
-- Python >= 3.11
+- Python >= 3.12
 - Git on `$PATH`
 
 Fork the repository on GitHub, then clone your fork and install the development dependencies:
@@ -105,8 +154,10 @@ uv run pytest tests/ -v
 ```
 
 The tests are fully mocked and need neither a real git repository nor an LLM endpoint. Add or update tests for every
-behavior change. CI runs the same command on Linux, macOS and Windows with Python 3.11, 3.12 and 3.13, and also checks
-the SPDX license line (see [Legal](#legal)).
+behavior change. CI runs the same command on Linux, macOS and Windows with the oldest and the newest supported Python
+versions (currently 3.12 and 3.14), and also checks the SPDX license line (see [Legal](#legal)). Pull requests are also
+checked by dependency review, which fails on new dependencies with known vulnerabilities. If you are not a maintainer,
+the workflows on your pull request run only after a maintainer approves them.
 
 ## Project layout
 
@@ -140,11 +191,12 @@ handler; anything not listed there is passed through to `git` unchanged.
 
 ## Submitting a pull request
 
-1. Make sure the change was discussed with the maintainers first (see [Contributing in general](#contributing-in-general)).
+1. Open an issue, or find an existing one; for a substantive change, wait for maintainer feedback first (see
+   [Before you start](#before-you-start)).
 2. Create a branch in your fork, make your change, and add or update tests.
 3. Run `uv run pytest tests/ -v` and make sure it passes.
 4. Commit with sign-off (`git commit -s`) and open a pull request against `main`. Fill in the pull request template
-   checklist.
+   and cover everything listed in [Pull request requirements](#pull-request-requirements).
 
 ## Legal
 
