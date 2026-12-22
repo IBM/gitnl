@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- `gitnl diff`, `gitnl merge` and `gitnl init` now work from any directory inside the repository.
+
 ## [0.1.0] - Unreleased
 
 ### Added

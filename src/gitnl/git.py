@@ -49,6 +49,18 @@ def run_git(*args: str, cwd: str | None = None) -> str:
     return (result.stdout or "").strip()
 
 
+def get_path_to_root(cwd: str | None = None) -> str:
+    """Return the path from *cwd* up to the repository root, e.g. ``../``.
+
+    Empty when *cwd* is already the root, or when there is no working tree
+    (bare repository).
+
+    Raises:
+        GitError: if *cwd* is not inside a git repository.
+    """
+    return run_git("rev-parse", "--show-cdup", cwd=cwd)
+
+
 def get_merge_base(branch_a: str, branch_b: str, cwd: str | None = None) -> str:
     """Return the SHA of the common ancestor of *branch_a* and *branch_b*."""
     return run_git("merge-base", branch_a, branch_b, cwd=cwd)

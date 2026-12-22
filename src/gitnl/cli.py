@@ -40,9 +40,28 @@ _INIT_TEMPLATE = """\
 # ---------------------------------------------------------------------------
 
 
+def _enter_repo_root() -> None:
+    """Change to the repository root.
+
+    Git reports changed files relative to the root, and the config and merge
+    artifacts live there, so the handlers must run from it.
+    """
+    path_to_root = git.get_path_to_root()
+    if path_to_root:
+        os.chdir(path_to_root)
+
+
 def cmd_init(args: argparse.Namespace) -> None:
-    """Create the .gitnl/ directory structure with a starter config."""
-    gitnl_dir = Path(".gitnl")
+    """Create the .gitnl/ directory structure with a starter config.
+
+    The directory is created at the repository root, or in the current
+    directory when it is not inside a repository.
+    """
+    try:
+        root = git.get_path_to_root()
+    except GitError:
+        root = ""
+    gitnl_dir = Path(root) / ".gitnl"
     merges_dir = gitnl_dir / "merges"
     config_file = gitnl_dir / "config"
 
@@ -52,13 +71,14 @@ def cmd_init(args: argparse.Namespace) -> None:
     if not config_file.exists():
         config_file.write_text(_INIT_TEMPLATE, encoding="utf-8")
 
-    print("gitnl initialized in .gitnl/")
+    print(f"gitnl initialized in {gitnl_dir.as_posix()}/")
 
 
 def cmd_diff(args: argparse.Namespace) -> None:
     """Run gitnl diff."""
     from gitnl import diff as diff_mod
 
+    _enter_repo_root()
     config = load_config()
     diff_mod.run_diff(args.refs, config)
 
@@ -67,6 +87,7 @@ def cmd_merge(args: argparse.Namespace) -> None:
     """Run gitnl merge."""
     from gitnl import merge as merge_mod
 
+    _enter_repo_root()
     config = load_config()
     if merge_mod.run_merge(args.branch, config) != 0:
         sys.exit(1)

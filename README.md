@@ -67,7 +67,9 @@ cd your-repo
 gitnl init
 ```
 
-This creates `.gitnl/config` (with a commented template) and `.gitnl/merges/`.
+This creates `.gitnl/config` (with a commented template) and `.gitnl/merges/` at the root of the repository.
+
+Like git, gitnl can be run from any directory inside the repository. It always uses the `.gitnl/` directory at the root.
 
 ### 2. Configure the LLM
 
