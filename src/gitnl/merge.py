@@ -50,11 +50,14 @@ def run_merge(branch: str, config) -> int:
     rules = get_classification_rules(config)
     classified = classify.classify_files(list(all_changed), rules)
     nl_files = set(classified["nl"])
+    both_changed = (our_changed & their_changed) & nl_files
 
-    # Run git merge — handles all code files via standard Git. For NL files
-    # that need semantic merging, conflict markers may be present after this
-    # step; semantic merge replaces them.
-    returncode, out, err = git.merge(branch)
+    # A clean git merge would create the merge commit before the semantic
+    # result is written, leaving it in a separate commit. Keep the merge
+    # staged until the NL files have been merged. Code-only and fast-forward
+    # merges need no staging and keep git's normal behavior.
+    merge_options = ("--no-commit", "--no-ff") if both_changed else ()
+    returncode, out, err = git.merge(branch, *merge_options)
     if out:
         print(out, end="" if out.endswith("\n") else "\n", flush=True)
     if err:
@@ -74,7 +77,6 @@ def run_merge(branch: str, config) -> int:
         git.run_git("checkout", branch, "--", path)
 
     # NL files changed on both branches — semantic merge
-    both_changed = (our_changed & their_changed) & nl_files
     merged_count = 0
     failed: set[str] = set()
     for path in sorted(both_changed):

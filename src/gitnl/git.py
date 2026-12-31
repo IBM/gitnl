@@ -200,14 +200,14 @@ def current_branch(cwd: str | None = None) -> str:
     return run_git("rev-parse", "--abbrev-ref", "HEAD", cwd=cwd)
 
 
-def merge(branch: str, cwd: str | None = None) -> tuple[int, str, str]:
-    """Run ``git merge <branch>`` and return ``(returncode, stdout, stderr)``.
+def merge(branch: str, *options: str, cwd: str | None = None) -> tuple[int, str, str]:
+    """Run ``git merge <options> <branch>`` and return ``(returncode, stdout, stderr)``.
 
     Output is captured (so git does not open an editor for the merge commit
     message) and returned so the caller can show it to the user.
     """
     result = subprocess.run(
-        ["git", "merge", branch],
+        ["git", "merge", *options, branch],
         cwd=cwd,
         capture_output=True,
         text=True,
