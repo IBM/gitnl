@@ -48,9 +48,8 @@ def get_llm_config(config: configparser.ConfigParser) -> dict:
         ConfigError: if GITNL_API_KEY is not set in the environment.
     """
     section = "llm"
-    endpoint = config.get(section, "endpoint", fallback="")
-    model = config.get(section, "model", fallback="")
-
+    endpoint = (config.get(section, "endpoint", fallback="") or "").strip()
+    model = (config.get(section, "model", fallback="") or "").strip()
     api_key = os.environ.get("GITNL_API_KEY")
     if not api_key:
         raise ConfigError(
@@ -58,6 +57,11 @@ def get_llm_config(config: configparser.ConfigParser) -> dict:
             "Export your LLM API key before running gitnl."
         )
 
+    if not model:
+        raise ConfigError(
+            "No LLM model configured. Set [llm] model in .gitnl/config "
+            "or ~/.gitnl/config before running gitnl."
+        )
     return {"endpoint": endpoint, "model": model, "api_key": api_key}
 
 

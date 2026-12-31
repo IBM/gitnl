@@ -412,3 +412,37 @@ def test_merge_code_conflicts_resolved_reports_success(
     _git_merge_state["in_progress"].return_value = True
     assert run_merge("feature", _make_config()) == 0
     assert "All merges resolved and staged" in capsys.readouterr().out
+
+
+@patch("gitnl.merge.git.get_changed_files", side_effect=[["README.md"], ["README.md"]])
+@patch("gitnl.merge.git.get_merge_base", return_value="abc123")
+def test_merge_validates_config_before_git_merge(mock_base, mock_changed, _git_merge_state, monkeypatch):
+    """Empty model fails before git merge runs (#12)."""
+    from gitnl.config import ConfigError
+    monkeypatch.setenv("GITNL_API_KEY", "test-key")
+    cfg = _make_config(); cfg.set("llm", "model", "")
+    with pytest.raises(ConfigError, match="No LLM model configured"):
+        run_merge("feature", cfg)
+    _git_merge_state["merge"].assert_not_called()
+
+
+@patch("gitnl.merge.llm.summarize_conflict", return_value="conflict")
+@patch("gitnl.merge.llm.check_intent_compatibility", return_value={"compatible": "false"})
+@patch("gitnl.merge.llm.generate_intent", side_effect=["our intent", "their intent"])
+@patch("gitnl.merge.llm.make_client", return_value=MagicMock())
+@patch("gitnl.merge.git.get_diff", return_value="diff")
+@patch("gitnl.merge.git.get_file_at_ref", return_value="content")
+@patch("gitnl.merge.git.run_git")
+@patch("gitnl.merge.git.get_changed_files", side_effect=[["README.md"], ["README.md"]])
+@patch("gitnl.merge.git.get_merge_base", return_value="abc123")
+def test_merge_string_compatible_is_conflict_and_eof_is_clear(
+    mock_base, mock_changed, mock_run, mock_file, mock_diff, mock_client,
+    mock_intent, mock_compat, mock_summary, _git_merge_state, monkeypatch, capsys
+):
+    """String "false" is not compatible; EOF gives recovery hint (#12)."""
+    monkeypatch.setenv("GITNL_API_KEY", "test-key")
+    with patch("builtins.input", side_effect=EOFError):
+        assert run_merge("feature", _make_config()) == 1
+    err = capsys.readouterr().err
+    assert "stdin is not interactive" in err
+    assert "git merge --abort" in err
