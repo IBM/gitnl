@@ -51,6 +51,11 @@ def run_merge(branch: str, config) -> int:
     classified = classify.classify_files(list(all_changed), rules)
     nl_files = set(classified["nl"])
 
+    both_changed = (our_changed & their_changed) & nl_files
+    if both_changed:
+        # Fail on config problems before git merge touches the tree.
+        get_llm_config(config)
+
     # Run git merge — handles all code files via standard Git. For NL files
     # that need semantic merging, conflict markers may be present after this
     # step; semantic merge replaces them.
@@ -74,7 +79,6 @@ def run_merge(branch: str, config) -> int:
         git.run_git("checkout", branch, "--", path)
 
     # NL files changed on both branches — semantic merge
-    both_changed = (our_changed & their_changed) & nl_files
     merged_count = 0
     failed: set[str] = set()
     for path in sorted(both_changed):
@@ -89,6 +93,7 @@ def run_merge(branch: str, config) -> int:
         for path in unmerged:
             print(f"  {path}", file=sys.stderr)
         print("[gitnl] Resolve them, stage them with 'git add', then run 'git commit'.", file=sys.stderr)
+        print("[gitnl] To abandon this merge instead, run 'git merge --abort'.", file=sys.stderr)
         return 1
 
     if merged_count > 0 or conflicted:
@@ -139,7 +144,7 @@ def _semantic_merge_file(
 
     guidance: str | None = None
 
-    if not compat.get("compatible", True):
+    if compat.get("compatible") is not True:
         print("[gitnl]   Summarizing conflict...", file=sys.stderr, flush=True)
         conflict_summary = llm.summarize_conflict(client, model, our_intent, their_intent)
         print(f"\nConflict detected in: {path}\n")
@@ -148,9 +153,20 @@ def _semantic_merge_file(
         print(f"Conflict:\n{conflict_summary}\n")
 
         while True:
-            answer = input(
-                "Accept [O]urs / accept [T]heirs / provide [G]uidance: "
-            ).strip().lower()
+            try:
+                answer = input(
+                    "Accept [O]urs / accept [T]heirs / provide [G]uidance: "
+                ).strip().lower()
+            except EOFError:
+                print(
+                    "[gitnl] Conflict in "
+                    f"{path} needs a choice, but stdin is not interactive. "
+                    "The merge is left in progress; rerun in a terminal, "
+                    "resolve manually and run 'git commit', or abort with "
+                    "'git merge --abort'.",
+                    file=sys.stderr,
+                )
+                return False
             if answer.startswith("o"):
                 result = {"merged_content": our_content, "merged_intent": our_intent}
                 return _apply_and_persist(result, path, config)
@@ -161,7 +177,17 @@ def _semantic_merge_file(
                 break
             print("Please enter O, T, or G.")
 
-        guidance = input("Enter guidance: ").strip() or None
+        try:
+            guidance = input("Enter guidance: ").strip() or None
+        except EOFError:
+            print(
+                "[gitnl] Guidance needs interactive input, but stdin is "
+                "not a terminal. The merge is left in progress; resolve "
+                "manually and run 'git commit', or abort with "
+                "'git merge --abort'.",
+                file=sys.stderr,
+            )
+            return False
         print("[gitnl]   Applying guidance and synthesizing merged content...", file=sys.stderr, flush=True)
     else:
         print("[gitnl]   Synthesizing merged content...", file=sys.stderr, flush=True)

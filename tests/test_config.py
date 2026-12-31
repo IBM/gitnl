@@ -96,3 +96,11 @@ def test_get_classification_rules_populated():
     assert "prompts/**" in result["nl"]
     assert "docs/agent_specs/*.yaml" in result["nl"]
     assert "docs/generated/*.md" in result["code"]
+
+
+def test_get_llm_config_empty_model_raises(monkeypatch):
+    monkeypatch.setenv("GITNL_API_KEY", "test-key")
+    config = configparser.ConfigParser()
+    config.read_string("[llm]\nendpoint = https://api.example.com\nmodel =\n")
+    with pytest.raises(ConfigError, match="No LLM model configured"):
+        get_llm_config(config)
