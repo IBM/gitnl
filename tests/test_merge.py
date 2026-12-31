@@ -412,3 +412,46 @@ def test_merge_code_conflicts_resolved_reports_success(
     _git_merge_state["in_progress"].return_value = True
     assert run_merge("feature", _make_config()) == 0
     assert "All merges resolved and staged" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------------------
+# merge commit ordering (#8)
+# ---------------------------------------------------------------------------
+
+@patch("gitnl.merge.artifacts.save_merged_intent")
+@patch("gitnl.merge.Path")
+@patch("gitnl.merge.llm.generate_merged_intent", return_value=_MERGE_RESULT)
+@patch("gitnl.merge.llm.check_intent_compatibility", return_value={"compatible": True})
+@patch("gitnl.merge.llm.generate_intent", side_effect=["our intent", "their intent"])
+@patch("gitnl.merge.llm.make_client", return_value=MagicMock())
+@patch("gitnl.merge.git.get_diff", return_value="diff")
+@patch("gitnl.merge.git.get_file_at_ref", return_value="content")
+@patch("gitnl.merge.git.run_git")
+@patch("gitnl.merge.git.get_changed_files", side_effect=[["guide.md"], ["guide.md"]])
+@patch("gitnl.merge.git.get_merge_base", return_value="abc123")
+def test_semantic_merge_does_not_create_merge_commit(
+    mock_base, mock_changed, mock_run_git, mock_file, mock_diff, mock_client,
+    mock_intent, mock_compat, mock_merged, mock_path, mock_save,
+    _git_merge_state, monkeypatch,
+):
+    """NL file changed on both sides -> git merge must stay staged until the semantic merge runs."""
+    monkeypatch.setenv("GITNL_API_KEY", "test-key")
+
+    assert run_merge("feature", _make_config()) == 0
+
+    assert _git_merge_state["merge"].call_args[0] == ("feature", "--no-commit", "--no-ff")
+    mock_merged.assert_called_once()
+    mock_path.return_value.write_text.assert_called_once_with(
+        _MERGE_RESULT["merged_content"], encoding="utf-8"
+    )
+
+
+@patch("gitnl.merge.git.run_git")
+@patch("gitnl.merge.git.get_changed_files", side_effect=[["main.py"], ["main.py"]])
+@patch("gitnl.merge.git.get_merge_base", return_value="abc123")
+def test_code_only_merge_keeps_git_default(
+    mock_base, mock_changed, mock_run_git, _git_merge_state
+):
+    """No NL file to merge -> git keeps its normal commit/fast-forward behavior."""
+    assert run_merge("feature", _make_config()) == 0
+    assert _git_merge_state["merge"].call_args[0] == ("feature",)
