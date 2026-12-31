@@ -95,7 +95,7 @@ def test_diff_llm_failure_shows_warning(
     run_diff([], _make_config())
     captured = capsys.readouterr()
     assert "diff output" in captured.out
-    assert "LLM unavailable" in captured.err
+    assert "could not create LLM client (LLM down)" in captured.err
 
 
 # ---------------------------------------------------------------------------

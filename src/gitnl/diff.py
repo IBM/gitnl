@@ -14,7 +14,7 @@ from __future__ import annotations
 import sys
 
 from gitnl import classify, git, llm
-from gitnl.config import get_classification_rules, get_llm_config
+from gitnl.config import ConfigError, get_classification_rules, get_llm_config
 
 _INTENT_HEADER = "--- NL Intent ---"
 _INTENT_FOOTER = "-----------------"
@@ -43,11 +43,27 @@ def run_diff(refs: list[str], config) -> None:
         diff_text = git.get_diff(ref_a, ref_b, path)
         print(diff_text)
 
-    # NL files — diff + intent block
+    # NL files — diff + intent block. Validate the LLM config and build
+    # the client once, so a config problem warns once instead of per file.
+    client = model = None
+    if classified["nl"]:
+        try:
+            llm_cfg = get_llm_config(config)
+            client = llm.make_client(llm_cfg)
+            model = llm_cfg["model"]
+        except ConfigError as exc:
+            print(f"[gitnl] Warning: {exc} Intent not generated.", file=sys.stderr)
+        except Exception as exc:
+            print(
+                f"[gitnl] Warning: could not create LLM client ({exc}); "
+                "intent not generated.",
+                file=sys.stderr,
+            )
     for path in classified["nl"]:
         diff_text = git.get_diff(ref_a, ref_b, path)
         print(diff_text)
-        _print_intent(diff_text, ref_a, ref_b, path, config)
+        if client is not None:
+            _print_intent(diff_text, ref_a, ref_b, path, client, model)
 
 
 def _resolve_refs(refs: list[str]) -> tuple[str, str | None]:
@@ -68,7 +84,8 @@ def _print_intent(
     ref_a: str,
     ref_b: str | None,
     path: str,
-    config,
+    client,
+    model: str,
 ) -> None:
     """Attempt to generate and print the intent block for an NL file.
 
@@ -77,9 +94,6 @@ def _print_intent(
     """
     try:
         print(f"[gitnl] Generating intent for {path}...", file=sys.stderr, flush=True)
-        llm_cfg = get_llm_config(config)
-        client = llm.make_client(llm_cfg)
-        model = llm_cfg["model"]
 
         base_content = git.get_file_at_ref(ref_a, path) or ""
         if ref_b is not None:
@@ -91,8 +105,9 @@ def _print_intent(
         print(_INTENT_HEADER)
         print(intent)
         print(_INTENT_FOOTER)
-    except Exception:
+    except Exception as exc:
         print(
-            "[gitnl] Warning: LLM unavailable — intent not generated",
+            f"[gitnl] Warning: LLM request failed for {path} ({exc}); "
+            "intent not generated.",
             file=sys.stderr,
         )
